@@ -1,51 +1,20 @@
-﻿using System.Diagnostics.Eventing.Reader;
-using System.Data;
-using System.Text;
+﻿using System.Data;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 using WpfApp2.Models;
 
 namespace WpfApp2
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
     public partial class MainWindow : Window
     {
+        Client client = new Client("client", "client123");
+        Employee employee = new Employee("employee", "employee123");
+        bool employeeLoggedIn;
+        Book? selectedBook;
+
         public MainWindow()
         {
             InitializeComponent();
-
-            var books = new List<Book>
-            {
-                new Book("Капитанская дочка", "А. С. Пушкин"),
-                new Book("Ревизор", "Н. В. Гоголь"),
-                new Book("Отцы и дети", "И. С. Тургенев")
-            };
-
-            var bookTable = new DataTable();
-            bookTable.Columns.Add("Название");
-            bookTable.Columns.Add("Автор");
-
-            foreach (Book book in books)
-            {
-                ClientPanel.Items.Add($"{book.Title} - {book.Author}");
-                bookTable.Rows.Add(book.Title, book.Author);
-            }
-
-            EmployeePanel.ItemsSource = bookTable.DefaultView;
         }
-
-        Client client = new Client("client", "client123");
-        Employee employee = new Employee("employee", "employee123");
-        
 
         private void LogIn_Btn_Click(object sender, RoutedEventArgs e)
         {
@@ -53,24 +22,128 @@ namespace WpfApp2
             var password = PassBlock.Password;
 
             bool clientLoggedIn = client.Auth(login, password);
-            bool employeeLoggedIn = employee.Auth(login, password);
+            employeeLoggedIn = employee.Auth(login, password);
 
             if (clientLoggedIn)
             {
                 LoginPanel.Visibility = Visibility.Collapsed;
                 ClientPanel.Visibility = Visibility.Visible;
-                Console.WriteLine("success: ur role is client");
+                ShowClientBooks();
             }
-            else if (employeeLoggedIn) 
+            else if (employeeLoggedIn)
             {
                 LoginPanel.Visibility = Visibility.Collapsed;
                 EmployeePanel.Visibility = Visibility.Visible;
-                Console.WriteLine("success: ur role is eployee");
+                ShowEmployeeBooks();
             }
             else
             {
-                Console.WriteLine("denied: ur log & pass is bad");
+                MessageBox.Show("Неверный логин или пароль");
             }
+        }
+
+        private void ShowClientBooks()
+        {
+            ClientBooks.Items.Clear();
+            foreach (Book book in BookStorage.Books)
+            {
+                ClientBooks.Items.Add($"{book.Title} - {book.Author}");
+            }
+        }
+
+        private void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            ShowClientBooks();
+        }
+
+        private void ShowEmployeeBooks()
+        {
+            var bookTable = new DataTable();
+            bookTable.Columns.Add("Название");
+            bookTable.Columns.Add("Автор");
+
+            foreach (Book book in BookStorage.Books)
+            {
+                bookTable.Rows.Add(book.Title, book.Author);
+            }
+
+            EmployeeBooks.ItemsSource = bookTable.DefaultView;
+        }
+
+        private void Add_Click(object sender, RoutedEventArgs e)
+        {
+            if (!employeeLoggedIn) return;
+
+            selectedBook = null;
+            BookTitle.Clear();
+            BookAuthor.Clear();
+            EmployeePanel.Visibility = Visibility.Collapsed;
+            BookPanel.Visibility = Visibility.Visible;
+        }
+
+        private void Edit_Click(object sender, RoutedEventArgs e)
+        {
+            if (!employeeLoggedIn) return;
+
+            if (EmployeeBooks.SelectedItem is not DataRowView row)
+            {
+                MessageBox.Show("Выбери книгу в таблице");
+                return;
+            }
+
+            int index = row.Row.Table.Rows.IndexOf(row.Row);
+            selectedBook = BookStorage.Books[index];
+            BookTitle.Text = selectedBook.Title;
+            BookAuthor.Text = selectedBook.Author;
+            EmployeePanel.Visibility = Visibility.Collapsed;
+            BookPanel.Visibility = Visibility.Visible;
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            if (!employeeLoggedIn) return;
+
+            string title = BookTitle.Text.Trim();
+            string author = BookAuthor.Text.Trim();
+            if (title == "" || author == "")
+            {
+                MessageBox.Show("Введи название и автора");
+                return;
+            }
+
+            if (selectedBook == null)
+            {
+                BookStorage.AddBook(title, author);
+            }
+            else
+            {
+                BookStorage.EditBook(selectedBook, title, author);
+            }
+
+            ShowEmployeeBooks();
+            CloseBookPanel();
+        }
+
+        private void CloseBookPanel()
+        {
+            selectedBook = null;
+            BookPanel.Visibility = Visibility.Collapsed;
+            EmployeePanel.Visibility = Visibility.Visible;
+        }
+
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            CloseBookPanel();
+        }
+
+        private void Logout_Click(object sender, RoutedEventArgs e)
+        {
+            employeeLoggedIn = false;
+            ClientPanel.Visibility = Visibility.Collapsed;
+            EmployeePanel.Visibility = Visibility.Collapsed;
+            LoginPanel.Visibility = Visibility.Visible;
+            LogBlock.Clear();
+            PassBlock.Clear();
         }
     }
 }
